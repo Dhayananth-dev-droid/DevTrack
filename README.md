@@ -11,7 +11,7 @@ DevTrack is a personalized coding and problem-solving platform designed to help 
 - Java
 - Python
 
-## Tech Stack
+## Tech Stack 
 
 - React + TypeScript
 - Tailwind CSS

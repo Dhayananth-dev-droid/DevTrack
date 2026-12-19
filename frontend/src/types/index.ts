@@ -1,7 +1,7 @@
 // Shared domain types for DevTrack. API types mirror the documented FastAPI contract.
 
 export interface User {
-  id: number
+  id: string
   username: string
   email: string
   created_at: string

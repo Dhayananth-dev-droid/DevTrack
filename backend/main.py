@@ -1,5 +1,7 @@
+
 from database import engine, get_db
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr
 from security import (
@@ -11,14 +13,36 @@ from security import (
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+# Initialize FastAPI
 app = FastAPI(title="DevTrack API")
 
+
+# CORS Configuration
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# Request Models
 class UserRegister(BaseModel):
     username: str
     email: EmailStr
     password: str
 
 
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str
+
+
+# Home Route
 @app.get("/")
 def home():
     return {
@@ -27,11 +51,13 @@ def home():
     }
 
 
+# Backend Health Check
 @app.get("/health")
 def health_check():
     return {"status": "healthy"}
 
 
+# Database Health Check
 @app.get("/db-health")
 def database_health():
     try:
@@ -44,13 +70,14 @@ def database_health():
             "message": "Database connection successful!"
         }
 
-    except Exception as error:  # noqa: BLE001
-        return {
-            "status": "error",
-            "message": str(error)
-        }
+    except Exception:  # noqa: BLE001
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection failed"
+        )
 
 
+# Get All Users
 @app.get("/users")
 def get_users(db: Session = Depends(get_db)):  # noqa: B008
     result = db.execute(
@@ -65,9 +92,12 @@ def get_users(db: Session = Depends(get_db)):  # noqa: B008
     }
 
 
-
+# User Registration
 @app.post("/register")
-def register_user(user: UserRegister, db: Session = Depends(get_db)):  # noqa: B008
+def register_user(
+    user: UserRegister,
+    db: Session = Depends(get_db)  # noqa: B008
+):
     hashed_password = hash_password(user.password)
 
     try:
@@ -100,12 +130,7 @@ def register_user(user: UserRegister, db: Session = Depends(get_db)):  # noqa: B
         )
 
 
-class UserLogin(BaseModel):
-    email: EmailStr
-    password: str
-
-
-
+# User Login
 @app.post("/login")
 def login_user(
     form_data: OAuth2PasswordRequestForm = Depends(),  # noqa: B008
@@ -122,9 +147,12 @@ def login_user(
 
     existing_user = result.mappings().first()
 
-    if not existing_user or not verify_password(
-        form_data.password,
-        existing_user["password_hash"]
+    if (
+        not existing_user
+        or not verify_password(
+            form_data.password,
+            existing_user["password_hash"]
+        )
     ):
         raise HTTPException(
             status_code=401,
@@ -141,6 +169,7 @@ def login_user(
     }
 
 
+# Get Authenticated User Profile
 @app.get("/profile")
 def get_profile(
     user_id: str = Depends(get_current_user),
@@ -167,4 +196,3 @@ def get_profile(
         "message": "Authenticated successfully!",
         "profile": dict(user)
     }
-
